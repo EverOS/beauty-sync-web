@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -12,37 +13,57 @@ type User = {
 };
 
 export default function UsersPage() {
+  const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const loadUsers = async () => {
       const token = localStorage.getItem("token");
 
-      const response = await fetch(`${API_URL}/users`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!response.ok) {
-        setLoading(false);
+      if (!token) {
+        router.push("/login");
         return;
       }
 
-      const data = await response.json();
-      setUsers(data);
-      setLoading(false);
+      try {
+        const response = await fetch(`${API_URL}/users`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (response.status === 401) {
+          localStorage.removeItem("token");
+          router.push("/login");
+          return;
+        }
+
+        if (!response.ok) {
+          setError("Algo deu errado. Tente novamente.");
+          return;
+        }
+
+        const data = await response.json();
+        setUsers(data);
+      } catch {
+        setError("Não foi possível conectar ao servidor.");
+      } finally {
+        setLoading(false);
+      }
     };
 
     loadUsers();
-  }, []);
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-zinc-900 px-4 py-12">
       <div className="mx-auto w-full max-w-3xl rounded-xl bg-zinc-800 p-8 shadow-2xl">
         <h1 className="text-2xl font-bold text-white">Usuários</h1>
 
-        {loading ? (
+         {loading ? (
           <p className="mt-6 text-sm text-zinc-400">Carregando...</p>
+        ) : error ? (
+          <p className="mt-6 text-sm text-red-400">{error}</p>
         ) : (
           <ul className="mt-6 divide-y divide-zinc-700">
             {users.map((user) => (
